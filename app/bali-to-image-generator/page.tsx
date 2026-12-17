@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback } from "react";
+import { shareImages } from "@/lib/share-images";
 
 // ── Types (inline để không cần import server-only) ────────────
 type SizeEntry = {
@@ -50,6 +51,8 @@ const C = {
   border:        "#e5e7eb",
   text:          "#111827",
 };
+
+const ZALO = "#0068ff";
 
 // ── Client-side parse helpers ─────────────────────────────────
 // (dùng lại logic parse để hiển thị preview TRƯỚC khi gọi API)
@@ -260,6 +263,17 @@ export default function BaliImageGeneratorPage() {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   }, []);
+
+  // Chia sẻ ảnh qua Zalo (mở bảng chia sẻ của điện thoại)
+  const [sharing, setSharing] = useState(false);
+  const handleShare = async (items: ResultItem[]) => {
+    if (sharing) return;
+    setSharing(true);
+    const r = await shareImages(items, "Ảnh gọi hàng");
+    setSharing(false);
+    if (r === "unsupported") showToast("⚠️ Trình duyệt không hỗ trợ chia sẻ ảnh — mở bằng Chrome/Safari trên điện thoại, hoặc tải ảnh về");
+    else if (r === "error") showToast("❌ Chia sẻ thất bại, thử lại hoặc tải ảnh về");
+  };
 
   const handleGenerate = useCallback(async () => {
     if (!orderText.trim()) { setError("Vui lòng nhập text gọi hàng."); return; }
@@ -488,6 +502,20 @@ NT
                     📦 Download ZIP ({generatedItems.length} ảnh)
                   </button>
                 )}
+                {generatedItems.length > 0 && (
+                  <button
+                    onClick={() => handleShare(generatedItems)}
+                    disabled={sharing}
+                    style={{
+                      display: "flex", alignItems: "center", justifyContent: "center",
+                      gap: 6, padding: "12px 20px", borderRadius: 10,
+                      background: sharing ? "#d1d5db" : ZALO, color: "#fff", fontWeight: 700, fontSize: 13,
+                      border: "none", cursor: sharing ? "not-allowed" : "pointer",
+                    }}
+                  >
+                    📤 Chia sẻ Zalo ({generatedItems.length} ảnh)
+                  </button>
+                )}
               </div>
 
               {/* Tabs */}
@@ -566,6 +594,19 @@ NT
                             <div style={{ fontSize: 12, color: C.primary, fontWeight: 600, marginBottom: 8 }}>
                               {item.sizeSummary}
                             </div>
+                            <button
+                              onClick={() => handleShare([item])}
+                              disabled={sharing}
+                              style={{
+                                display: "block", textAlign: "center", width: "100%",
+                                padding: "6px 0", borderRadius: 6, marginBottom: 6,
+                                background: ZALO, color: "#fff",
+                                fontSize: 12, fontWeight: 600, border: "none",
+                                cursor: sharing ? "not-allowed" : "pointer",
+                              }}
+                            >
+                              📤 Chia sẻ Zalo
+                            </button>
                             <button
                               onClick={() => handleDownloadImage(item)}
                               style={{
@@ -646,14 +687,19 @@ NT
                   background: C.successLight, border: `1px solid ${C.successBorder}`,
                   borderRadius: 8, padding: "12px 16px",
                   display: "flex", alignItems: "center", justifyContent: "space-between",
-                  marginBottom: 24,
+                  flexWrap: "wrap", gap: 8, marginBottom: 24,
                 }}>
                   <span style={{ fontSize: 13, color: C.success, fontWeight: 600 }}>
                     ✅ {generatedItems.length} ảnh đã sẵn sàng
                   </span>
-                  <button onClick={handleDownloadZip} style={{ ...btnStyle(C.success), border: "none", cursor: "pointer" }}>
-                    📦 Download tất cả (ZIP)
-                  </button>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    <button onClick={() => handleShare(generatedItems)} disabled={sharing} style={btnStyle(ZALO, sharing)}>
+                      📤 Chia sẻ Zalo
+                    </button>
+                    <button onClick={handleDownloadZip} style={{ ...btnStyle(C.success), border: "none", cursor: "pointer" }}>
+                      📦 Download tất cả (ZIP)
+                    </button>
+                  </div>
                 </div>
               )}
             </>
